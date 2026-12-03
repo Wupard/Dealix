@@ -1,0 +1,12 @@
+{
+  "id": "/dealix/",
+  "name": "Dealix",
+  "short_name": "Dealix",
+  "start_url": "/dealix/",
+  "scope": "/dealix/",
+  "display": "standalone",
+  "background_color": "#111411",
+  "theme_color": "#111411",
+  "lang": "tr",
+  "icons": [{"src":"/dealix/mark.png","sizes":"512x512","type":"image/png","purpose":"any"}]
+}

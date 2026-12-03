@@ -1,0 +1,66 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // catalog / archive contain published merchant metadata and prices only.
+    // users/{uid} owns settings and private favorites, alarms and push devices.
+    // Source snapshots, worker state and delivery state are server-only.
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function productId(value) {
+      return value.matches('^[a-z0-9-]{1,64}$');
+    }
+    function validSettings(data) {
+      return data.keys().hasAll(['repeat', 'email']) &&
+        data.keys().hasOnly(['repeat', 'email']) &&
+        data.repeat in [0, 15, 30] && data.email is bool &&
+        (!data.email || request.auth.token.email_verified == true);
+    }
+    function validFavorite(data, id) {
+      return productId(id) && data.keys().hasOnly(['saved']) && data.saved == true;
+    }
+    function validAlarm(data, id) {
+      return productId(id) && data.keys().hasAll(['target']) &&
+        data.keys().hasOnly(['target']) && data.target is int &&
+        data.target >= 100 && data.target <= 1000000000 &&
+        exists(/databases/$(database)/documents/catalog/$(id));
+    }
+    function validDevice(data, id) {
+      return id.matches('^[0-9a-f-]{36}$') &&
+        data.keys().hasAll(['token', 'device']) && data.keys().hasOnly(['token', 'device']) &&
+        data.device == id && data.token is string &&
+        data.token.size() > 40 && data.token.size() <= 4096;
+    }
+
+    match /catalog/{id} {
+      allow get: if productId(id);
+      allow list: if request.query.limit != null && request.query.limit <= 200;
+    }
+    match /archive/{id} {
+      allow get: if id.matches('^[0-9a-f]{32}$');
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+    }
+    match /publicMeta/sources {
+      allow get: if true;
+    }
+    match /users/{uid} {
+      allow get: if owner(uid);
+      allow create, update: if owner(uid) && validSettings(request.resource.data);
+      match /favorites/{id} {
+        allow read, delete: if owner(uid);
+        allow create, update: if owner(uid) && validFavorite(request.resource.data, id);
+      }
+      match /alarms/{id} {
+        allow read, delete: if owner(uid);
+        allow create, update: if owner(uid) && validAlarm(request.resource.data, id);
+      }
+      match /devices/{id} {
+        allow read, delete: if owner(uid);
+        allow create, update: if owner(uid) && validDevice(request.resource.data, id);
+      }
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
