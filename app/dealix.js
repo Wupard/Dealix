@@ -165,7 +165,9 @@ export default function Dealix() {
   useEffect(() => {
     const selected = localStorage.getItem('dealix-theme');
     if (themes.includes(selected)) setTheme(selected);
-    const id = new URLSearchParams(window.location.search).get('urun');
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('sekme') === 'ayarlar') setTab('settings');
+    const id = params.get('urun');
     if (/^[a-z0-9-]{1,64}$/.test(id || '')) setDetailId(id);
   }, []);
   useEffect(() => {

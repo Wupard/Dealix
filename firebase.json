@@ -3,8 +3,12 @@
     "rules": "firestore.rules"
   },
   "emulators": {
-    "firestore": { "port": 8082 },
-    "ui": { "enabled": false },
+    "firestore": {
+      "port": 8181
+    },
+    "ui": {
+      "enabled": false
+    },
     "singleProjectMode": true
   }
 }
