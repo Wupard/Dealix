@@ -1,0 +1,39 @@
+name: Track Dealix prices
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "3-58/5 * * * *"
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: dealix-price-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: vars.DEALIX_WORKLOAD_IDENTITY_PROVIDER != '' && vars.DEALIX_FEEDS != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      FIREBASE_PROJECT_ID: dealix-wupard
+      DEALIX_FEEDS: ${{ vars.DEALIX_FEEDS }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          workload_identity_provider: ${{ vars.DEALIX_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: dealix-collector@dealix-wupard.iam.gserviceaccount.com
+          project_id: dealix-wupard
+      - name: Refresh verified prices
+        run: |
+          test -n "$DEALIX_FEEDS"
+          node scripts/sync.mjs
